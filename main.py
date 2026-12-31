@@ -9,7 +9,7 @@ from threading import Thread
 app = Flask('')
 @app.route('/')
 def home():
-    return "Infantaria de Montanha ONLINE!"
+    return "ONLINE!"
 
 def run():
     port = int(os.environ.get("PORT", 8080))
@@ -25,39 +25,63 @@ intents.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-ARQUIVO_DADOS = "perfis.json"
-
 def carregar_dados():
-    if not os.path.exists(ARQUIVO_DADOS):
+    if not os.path.exists("perfis.json"):
         return {}
-    with open(ARQUIVO_DADOS, "r") as f:
+    with open("perfis.json", "r") as f:
         return json.load(f)
 
 @bot.event
 async def on_ready():
-    print(f"ONLINE! Logado como {bot.user}")
+    print(f"ONLINE! {bot.user}")
     try:
-        synced = await bot.tree.sync()
-        print(f"Sincronizado {len(synced)} comandos")
+        s = await bot.tree.sync()
+        print(f"Sync {len(s)}")
     except Exception as e:
-        print(f"Erro sync: {e}")
+        print(e)
 
-@bot.tree.command(name="perfil", description="Ver seu perfil no BIMTH")
+@bot.tree.command(name="perfil", description="Ver seu perfil")
 async def perfil(interaction: discord.Interaction):
     await interaction.response.defer()
     member = interaction.user
     dados = carregar_dados()
-    p = dados.get(str(member.id), {
-        "medalhas": 0,
-        "advertencias": 0,
-        "patrulhamentos": 0,
-        "treino_pvp_feito": 0,
-        "treino_parkour_feito": 0,
-        "treino_pvp_instrutor": 0,
-        "treino_parkour_instrutor": 0,
-        "subdivisoes": []
-    })
-    entrou = member.joined_at.strftime("%d/%m/%Y às %H:%M:%S") if member.joined_at else "Não encontrado"
-    cargos = [c.mention for c in member.roles if c.name != "@everyone"]
-    cargo_principal = cargos[-1] if cargos else "Sem cargo"
-    subcargos = ", ".join(cargos[:-1]) if len(cargos) > 
+    p = dados.get(str(member.id), {})
+    medalhas = p.get("medalhas", 0)
+    adv = p.get("advertencias", 0)
+    patr = p.get("patrulhamentos", 0)
+    pvp = p.get("treino_pvp_feito", 0)
+    park = p.get("treino_parkour_feito", 0)
+    pvp_i = p.get("treino_pvp_instrutor", 0)
+    park_i = p.get("treino_parkour_instrutor", 0)
+    subs = p.get("subdivisoes", [])
+
+    if member.joined_at:
+        entrou = member.joined_at.strftime("%d/%m/%Y %H:%M:%S")
+    else:
+        entrou = "Nao encontrado"
+
+    cargos = []
+    for c in member.roles:
+        if c.name != "@everyone":
+            cargos.append(c.mention)
+
+    if len(cargos) == 0:
+        cargo_p = "Sem cargo"
+        subc = "Nenhum"
+    else:
+        cargo_p = cargos[-1]
+        if len(cargos) > 1:
+            subc = ", ".join(cargos[:-1])
+        else:
+            subc = "Nenhum"
+
+    if len(subs) == 0:
+        texto_sub = "Nenhuma"
+    else:
+        texto_sub = ", ".join(subs)
+
+    embed = discord.Embed(title="Perfil de " + member.display_name)
+    embed.description = str(member.mention)
+    embed.color = discord.Color.red()
+    embed.set_thumbnail(url=member.display_avatar.url)
+    embed.add_field(name="Entrou em
