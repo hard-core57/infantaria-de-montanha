@@ -13,8 +13,8 @@ def home():
     return "ONLINE!"
 
 def run():
-    port = int(os.environ.get("PORT", 8080))
-    app.run(host='0.0.0.0', port=port)
+    p = int(os.environ.get("PORT", 8080))
+    app.run(host='0.0.0.0', port=p)
 
 def keep_alive():
     t = Thread(target=run)
@@ -23,98 +23,291 @@ def keep_alive():
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
-bot = commands.Bot(command_prefix="!", intents=intents)
+bot = commands.Bot(
+    command_prefix="!",
+    intents=intents
+)
 
-ordem = ["CR", "SUBCR", "DN", "CMT", "SCMT", "SUP-G", "SUP", "GEN", "OF", "GR", "PR", "AP"]
+ordem = ["CR", "SUBCR", "DN"]
+ordem += ["CMT", "SCMT"]
+ordem += ["SUP-G", "SUP"]
+ordem += ["GEN", "OF", "GR"]
+ordem += ["PR", "AP"]
 
-def carregar_dados():
+def carregar():
     if not os.path.exists("perfis.json"):
         return {}
     with open("perfis.json", "r") as f:
         return json.load(f)
 
-def salvar_dados(d):
+def salvar(d):
     with open("perfis.json", "w") as f:
         json.dump(d, f, indent=2)
 
-def e_separador(nome):
-    if "----" in nome:
+def e_sep(n):
+    if "----" in n:
         return True
-    if nome == "@everyone":
+    if n == "@everyone":
         return True
     return False
 
-def pegar_cargos(member):
-    cargos = []
-    for c in member.roles:
-        if e_separador(c.name):
+def pegar_cargos(m):
+    lista = []
+    for c in m.roles:
+        if e_sep(c.name):
             continue
-        cargos.append(c)
-    return cargos
+        lista.append(c)
+    return lista
 
-def pegar_cargo_principal(member):
-    cargos = pegar_cargos(member)
-    if len(cargos) == 0:
+def pegar_principal(m):
+    lista = pegar_cargos(m)
+    if len(lista) == 0:
         return None
     melhor = None
-    melhor_pos = 999
-    for c in cargos:
+    mp = 999
+    for c in lista:
         pos = 999
         for i in range(len(ordem)):
             if ordem[i] in c.name:
                 pos = i
                 break
-        if pos < melhor_pos:
-            melhor_pos = pos
+        if pos < mp:
+            mp = pos
             melhor = c
     if melhor is None:
-        melhor = cargos[-1]
+        melhor = lista[-1]
     return melhor
 
-def garantir_perfil(uid):
-    dados = carregar_dados()
-    if str(uid) not in dados:
-        dados[str(uid)] = {"medalhas": 0, "advertencias": 0, "patrulhamentos": 0, "treino_pvp_feito": 0, "treino_parkour_feito": 0, "treino_pvp_instrutor": 0, "treino_parkour_instrutor": 0, "subdivisoes": []}
-        salvar_dados(dados)
-    return dados
+def garantir(uid):
+    d = carregar()
+    k = str(uid)
+    if k not in d:
+        d[k] = {}
+        d[k]["medalhas"] = 0
+        d[k]["advertencias"] = 0
+        d[k]["patrulhamentos"] = 0
+        d[k]["pvp"] = 0
+        d[k]["park"] = 0
+        d[k]["pvp_i"] = 0
+        d[k]["park_i"] = 0
+        d[k]["subs"] = []
+        salvar(d)
+    return d
 
-def montar_embed_perfil(member):
-    dados = carregar_dados()
-    p = dados.get(str(member.id), {})
-    medalhas = p.get("medalhas", 0)
+def montar(m):
+    d = carregar()
+    p = d.get(str(m.id), {})
+    med = p.get("medalhas", 0)
     adv = p.get("advertencias", 0)
-    patr = p.get("patrulhamentos", 0)
-    pvp = p.get("treino_pvp_feito", 0)
-    park = p.get("treino_parkour_feito", 0)
-    pvp_i = p.get("treino_pvp_instrutor", 0)
-    park_i = p.get("treino_parkour_instrutor", 0)
-    subs = p.get("subdivisoes", [])
-    if member.joined_at:
-        entrou = member.joined_at.strftime("%d/%m/%Y %H:%M:%S")
+    pat = p.get("patrulhamentos", 0)
+    pvp = p.get("pvp", 0)
+    park = p.get("park", 0)
+    pvpi = p.get("pvp_i", 0)
+    parki = p.get("park_i", 0)
+    subs = p.get("subs", [])
+    if m.joined_at:
+        ent = m.joined_at.strftime(
+            "%d/%m/%Y %H:%M:%S"
+        )
     else:
-        entrou = "Nao encontrado"
-    cargos = pegar_cargos(member)
-    cargo_obj = pegar_cargo_principal(member)
-    if cargo_obj is None:
+        ent = "Nao achado"
+    lista = pegar_cargos(m)
+    princ = pegar_principal(m)
+    if princ is None:
         cargo_p = "Sem cargo"
         subc = "Nenhum"
     else:
-        cargo_p = cargo_obj.mention
+        cargo_p = princ.mention
         resto = []
-        for c in cargos:
-            if c.id != cargo_obj.id:
+        for c in lista:
+            if c.id != princ.id:
                 resto.append(c.mention)
         if len(resto) > 0:
             subc = ", ".join(resto)
         else:
             subc = "Nenhum"
     if len(subs) == 0:
-        texto_sub = "Nenhuma"
+        txt_sub = "Nenhuma"
     else:
-        texto_sub = ", ".join(subs)
-    embed = discord.Embed(title="Perfil de " + member.display_name)
-    embed.description = str(member.mention)
-    embed.color = discord.Color.red()
-    embed.set_thumbnail(url=member.display_avatar.url)
-    embed.add_field(name="Entrou em", value=entrou, inline=False)
-    embed.add_field(name="Cargo", value=cargo
+        txt_sub = ", ".join(subs)
+    e = discord.Embed()
+    e.title = "Perfil de " + m.display_name
+    e.description = str(m.mention)
+    e.color = discord.Color.red()
+    e.set_thumbnail(url=m.display_avatar.url)
+    e.add_field(
+        name="Entrou em",
+        value=ent,
+        inline=False
+    )
+    e.add_field(
+        name="Cargo",
+        value=cargo_p,
+        inline=True
+    )
+    e.add_field(
+        name="Subcargos",
+        value=subc,
+        inline=True
+    )
+    e.add_field(
+        name="Subdivisoes",
+        value=str(len(subs)),
+        inline=False
+    )
+    e.add_field(
+        name="Medalhas",
+        value=str(med),
+        inline=True
+    )
+    e.add_field(
+        name="Advertencias",
+        value=str(adv),
+        inline=True
+    )
+    e.add_field(
+        name="Patrulhamentos",
+        value=str(pat),
+        inline=True
+    )
+    e.add_field(
+        name="PvP Feito",
+        value=str(pvp),
+        inline=True
+    )
+    e.add_field(
+        name="Parkour Feito",
+        value=str(park),
+        inline=True
+    )
+    e.add_field(
+        name="PvP Instrutor",
+        value=str(pvpi),
+        inline=True
+    )
+    e.add_field(
+        name="Parkour Instrutor",
+        value=str(parki),
+        inline=True
+    )
+    e.set_footer(text="BIMTH")
+    return e
+
+class V(discord.ui.View):
+    def __init__(self, m):
+        super().__init__(timeout=None)
+        self.m = m
+    @discord.ui.button(
+        label="Atualizar",
+        style=discord.ButtonStyle.success
+    )
+    async def att(self, i2, b):
+        if i2.user.id != self.m.id:
+            await i2.response.send_message(
+                "Nao e seu!",
+                ephemeral=True
+            )
+            return
+        await i2.response.defer()
+        novo = montar(self.m)
+        await i2.edit_original_response(
+            embed=novo,
+            view=self
+        )
+
+@bot.event
+async def on_ready():
+    print("ONLINE!")
+    try:
+        await bot.tree.sync()
+        print("Sync OK")
+    except Exception as e:
+        print(e)
+
+@bot.tree.command(
+    name="perfil",
+    description="Ver perfil"
+)
+async def perfil(interaction):
+    await interaction.response.defer()
+    m = interaction.user
+    garantir(m.id)
+    e = montar(m)
+    await interaction.followup.send(
+        embed=e,
+        view=V(m)
+    )
+
+@bot.tree.command(
+    name="patrulha",
+    description="Relatorio"
+)
+@discord.app_commands.describe(
+    inicio="Inicio",
+    fim="Fim",
+    tempo="Tempo total",
+    rondas="Rondas",
+    prisoes="Prisoes",
+    motivo="Motivo",
+    evidencias="Evidencias"
+)
+async def patrulha(
+    interaction,
+    inicio: str,
+    fim: str,
+    tempo: str,
+    rondas: str,
+    prisoes: str = "N/A",
+    motivo: str = "N/A",
+    evidencias: str = "Sem"
+):
+    await interaction.response.defer()
+    m = interaction.user
+    princ = pegar_principal(m)
+    if princ is None:
+        cargo_txt = "Sem cargo"
+    else:
+        cargo_txt = princ.name
+    hoje = datetime.now().strftime("%d/%m/%Y")
+    d = garantir(m.id)
+    k = str(m.id)
+    d[k]["patrulhamentos"] = d[k].get(
+        "patrulhamentos", 0
+    ) + 1
+    salvar(d)
+    total = d[k]["patrulhamentos"]
+    num = str(total).zfill(2)
+    t = ""
+    t += "<:emoji_1:1584678211713765609> "
+    t += "**RELATORIO Nº " + num + "** "
+    t += "<:emoji_1:1584678211713765609>\n\n"
+    t += "╭・IDENTIFICAÇÃO\n\n"
+    t += "- Responsável: "
+    t += m.mention + "\n"
+    t += "- Cargo: " + cargo_txt + "\n\n"
+    t += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
+    t += "╭・INFORMAÇÕES\n\n"
+    t += "- Data: " + hoje + "\n"
+    t += "- Início: " + inicio + "\n"
+    t += "- Fim: " + fim + "\n"
+    t += "- Tempo: " + tempo + "\n\n"
+    t += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
+    t += "╭・EXECUÇÃO\n\n"
+    t += " Rondas:\n"
+    t += rondas + "\n\n"
+    t += "- Prisões: " + prisoes + "\n"
+    t += "- Motivo: " + motivo + "\n\n"
+    t += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
+    t += "╭・PROVAS\n\n"
+    t += "- Evidências: " + evidencias + "\n\n"
+    t += "╰━━━━━━━━━━━━━━━━━━━━»"
+    await interaction.followup.send(t)
+
+keep_alive()
+print("TENTANDO LIGAR...")
+try:
+    bot.run(os.environ.get("TOKEN"))
+except Exception as e:
+    print("ERRO FATAL:")
+    print(e)
+    traceback.print_exc()
