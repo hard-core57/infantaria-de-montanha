@@ -208,9 +208,8 @@ class V(discord.ui.View):
                 ephemeral=True
             )
             return
-        await i2.response.defer()
         novo = montar(self.m)
-        await i2.edit_original_response(
+        await i2.response.edit_message(
             embed=novo,
             view=self
         )
@@ -243,13 +242,22 @@ async def perfil(interaction):
     description="Relatorio"
 )
 @discord.app_commands.describe(
-    inicio="Inicio",
-    fim="Fim",
+    inicio="Inicio ex 18:00",
+    fim="Fim ex 19:30",
     tempo="Tempo total",
     rondas="Rondas",
     prisoes="Prisoes",
     motivo="Motivo",
-    evidencias="Evidencias"
+    ev1="Foto 1",
+    ev2="Foto 2",
+    ev3="Foto 3",
+    ev4="Foto 4",
+    ev5="Foto 5",
+    ev6="Foto 6",
+    ev7="Foto 7 extra",
+    ev8="Foto 8 extra",
+    ev9="Foto 9 extra",
+    ev10="Foto 10 extra"
 )
 async def patrulha(
     interaction,
@@ -257,12 +265,47 @@ async def patrulha(
     fim: str,
     tempo: str,
     rondas: str,
-    prisoes: str = "N/A",
-    motivo: str = "N/A",
-    evidencias: str = "Sem"
+    prisoes: str,
+    motivo: str,
+    ev1: discord.Attachment,
+    ev2: discord.Attachment,
+    ev3: discord.Attachment,
+    ev4: discord.Attachment,
+    ev5: discord.Attachment,
+    ev6: discord.Attachment,
+    ev7: discord.Attachment = None,
+    ev8: discord.Attachment = None,
+    ev9: discord.Attachment = None,
+    ev10: discord.Attachment = None
 ):
     await interaction.response.defer()
     m = interaction.user
+    try:
+        h1 = inicio.split(":")
+        h2 = fim.split(":")
+        min1 = int(h1[0]) * 60
+        min1 += int(h1[1])
+        min2 = int(h2[0]) * 60
+        min2 += int(h2[1])
+        dif = min2 - min1
+        if dif < 0:
+            dif += 1440
+    except:
+        await interaction.followup.send(
+            "Use horario assim: 18:00",
+            ephemeral=True
+        )
+        return
+    if dif < 50:
+        txt = "Patrulha tem que ter "
+        txt += "no minimo 50 minutos!\n"
+        txt += "Sua patrulha deu "
+        txt += str(dif) + " minutos."
+        await interaction.followup.send(
+            txt,
+            ephemeral=True
+        )
+        return
     princ = pegar_principal(m)
     if princ is None:
         cargo_txt = "Sem cargo"
@@ -277,6 +320,16 @@ async def patrulha(
     salvar(d)
     total = d[k]["patrulhamentos"]
     num = str(total).zfill(2)
+    fotos = [ev1, ev2, ev3]
+    fotos += [ev4, ev5, ev6]
+    if ev7 is not None:
+        fotos.append(ev7)
+    if ev8 is not None:
+        fotos.append(ev8)
+    if ev9 is not None:
+        fotos.append(ev9)
+    if ev10 is not None:
+        fotos.append(ev10)
     t = ""
     t += "<:emoji_1:1584678211713765609> "
     t += "**RELATORIO Nº " + num + "** "
@@ -290,7 +343,9 @@ async def patrulha(
     t += "- Data: " + hoje + "\n"
     t += "- Início: " + inicio + "\n"
     t += "- Fim: " + fim + "\n"
-    t += "- Tempo: " + tempo + "\n\n"
+    t += "- Tempo: " + tempo + "\n"
+    t += "- Duração: "
+    t += str(dif) + " minutos\n\n"
     t += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
     t += "╭・EXECUÇÃO\n\n"
     t += " Rondas:\n"
@@ -299,8 +354,13 @@ async def patrulha(
     t += "- Motivo: " + motivo + "\n\n"
     t += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
     t += "╭・PROVAS\n\n"
-    t += "- Evidências: " + evidencias + "\n\n"
-    t += "╰━━━━━━━━━━━━━━━━━━━━»"
+    t += "- Total de fotos: "
+    t += str(len(fotos)) + "\n"
+    for i in range(len(fotos)):
+        t += "- Evidência "
+        t += str(i + 1) + ": "
+        t += fotos[i].url + "\n"
+    t += "\n╰━━━━━━━━━━━━━━━━━━━━»"
     await interaction.followup.send(t)
 
 keep_alive()
