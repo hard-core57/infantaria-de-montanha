@@ -3,6 +3,7 @@ from discord.ext import commands
 import json
 import os
 import traceback
+from datetime import datetime
 from flask import Flask
 from threading import Thread
 
@@ -28,17 +29,86 @@ bot = commands.Bot(
     intents=intents
 )
 
+ordem = [
+    "CR",
+    "SUBCR",
+    "DN",
+    "CMT",
+    "SCMT",
+    "SUP-G",
+    "SUP",
+    "GEN",
+    "OF",
+    "GR",
+    "PR",
+    "AP"
+]
+
 def carregar_dados():
     if not os.path.exists("perfis.json"):
         return {}
     with open("perfis.json", "r") as f:
         return json.load(f)
 
+def salvar_dados(d):
+    with open("perfis.json", "w") as f:
+        json.dump(d, f, indent=2)
+
+def e_separador(nome):
+    if "----" in nome:
+        return True
+    if nome == "@everyone":
+        return True
+    return False
+
+def pegar_cargos(member):
+    cargos = []
+    for c in member.roles:
+        if e_separador(c.name):
+            continue
+        cargos.append(c)
+    return cargos
+
+def pegar_cargo_principal(member):
+    cargos = pegar_cargos(member)
+    if len(cargos) == 0:
+        return None
+    melhor = None
+    melhor_pos = 999
+    for c in cargos:
+        pos = 999
+        for i in range(len(ordem)):
+            if ordem[i] in c.name:
+                pos = i
+                break
+        if pos < melhor_pos:
+            melhor_pos = pos
+            melhor = c
+    if melhor is None:
+        melhor = cargos[-1]
+    return melhor
+
+def garantir_perfil(uid):
+    dados = carregar_dados()
+    if str(uid) not in dados:
+        dados[str(uid)] = {
+            "medalhas": 0,
+            "advertencias": 0,
+            "patrulhamentos": 0,
+            "treino_pvp_feito": 0,
+            "treino_parkour_feito": 0,
+            "treino_pvp_instrutor": 0,
+            "treino_parkour_instrutor": 0,
+            "subdivisoes": []
+        }
+        salvar_dados(dados)
+    return dados
+
 @bot.event
 async def on_ready():
     print("ONLINE!")
     try:
-        s = await bot.tree.sync()
+        await bot.tree.sync()
         print("Sync OK")
     except Exception as e:
         print(e)
@@ -62,34 +132,31 @@ async def perfil(
     pvp_i = p.get("treino_pvp_instrutor", 0)
     park_i = p.get("treino_parkour_instrutor", 0)
     subs = p.get("subdivisoes", [])
-
     if member.joined_at:
         entrou = member.joined_at.strftime(
             "%d/%m/%Y %H:%M:%S"
         )
     else:
         entrou = "Nao encontrado"
-
-    cargos = []
-    for c in member.roles:
-        if c.name != "@everyone":
-            cargos.append(c.mention)
-
-    if len(cargos) == 0:
+    cargos = pegar_cargos(member)
+    cargo_obj = pegar_cargo_principal(member)
+    if cargo_obj is None:
         cargo_p = "Sem cargo"
         subc = "Nenhum"
     else:
-        cargo_p = cargos[-1]
-        if len(cargos) > 1:
-            subc = ", ".join(cargos[:-1])
+        cargo_p = cargo_obj.mention
+        resto = []
+        for c in cargos:
+            if c.id != cargo_obj.id:
+                resto.append(c.mention)
+        if len(resto) > 0:
+            subc = ", ".join(resto)
         else:
             subc = "Nenhum"
-
     if len(subs) == 0:
         texto_sub = "Nenhuma"
     else:
         texto_sub = ", ".join(subs)
-
     embed = discord.Embed(
         title="Perfil de " + member.display_name
     )
@@ -153,38 +220,69 @@ async def perfil(
         value=str(park_i),
         inline=True
     )
-    embed.set_footer(
-        text="BIMTH"
-    )
+    embed.set_footer(text="BIMTH")
+    await interaction.followup.send(embed=embed)
 
-    class V(discord.ui.View):
-        def __init__(self):
-            super().__init__(timeout=None)
-        @discord.ui.button(
-            label="Atualizar",
-            style=discord.ButtonStyle.success
-        )
-        async def att(
-            self,
-            i2: discord.Interaction,
-            b: discord.ui.Button
-        ):
-            if i2.user.id != member.id:
-                await i2.response.send_message(
-                    "Nao e seu!",
-                    ephemeral=True
-                )
-                return
-            await i2.response.defer()
-            await i2.edit_original_response(
-                embed=embed,
-                view=self
-            )
-
-    await interaction.followup.send(
-        embed=embed,
-        view=V()
-    )
+@bot.tree.command(
+    name="patrulha",
+    description="Enviar relatorio de patrulha"
+)
+@discord.app_commands.describe(
+    inicio="Horario de inicio ex: 18:00",
+    fim="Horario de encerramento ex: 19:30",
+    tempo="Tempo total ex: 1h30min",
+    rondas="Rondas e atividades realizadas",
+    prisoes="Prisoes necessarias",
+    motivo="Motivo da prisao",
+    evidencias="Link das evidencias / prints"
+)
+async def patrulha(
+    interaction: discord.Interaction,
+    inicio: str,
+    fim: str,
+    tempo: str,
+    rondas: str,
+    prisoes: str = "N/A",
+    motivo: str = "N/A",
+    evidencias: str = "Sem evidencias"
+):
+    await interaction.response.defer()
+    member = interaction.user
+    cargo_obj = pegar_cargo_principal(member)
+    if cargo_obj is None:
+        cargo_txt = "Sem cargo"
+    else:
+        cargo_txt = cargo_obj.name
+    data_hoje = datetime.now().strftime("%d/%m/%Y")
+    dados = garantir_perfil(member.id)
+    dados[str(member.id)]["patrulhamentos"] = dados[str(member.id)].get("patrulhamentos", 0) + 1
+    salvar_dados(dados)
+    total = dados[str(member.id)]["patrulhamentos"]
+    numero = str(total).zfill(2)
+    texto = ""
+    texto += "<:emoji_1:1584678211713765609> "
+    texto += "**RELATORIO DE PATRULHA Nº " + numero + "** "
+    texto += "<:emoji_1:1584678211713765609>\n\n"
+    texto += "╭・IDENTIFICAÇÃO\n\n"
+    texto += "- Responsável: " + member.mention + "\n"
+    texto += "- Cargo: " + cargo_txt + "\n\n"
+    texto += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
+    texto += "╭・INFORMAÇÕES DA PATRULHA\n\n"
+    texto += "- Data: " + data_hoje + "\n"
+    texto += "- Horário de início: " + inicio + "\n"
+    texto += "- Horário de encerramento: " + fim + "\n"
+    texto += "- Tempo total: " + tempo + "\n\n"
+    texto += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
+    texto += "╭・EXECUÇÃO\n\n"
+    texto += " Rondas e atividades realizadas:\n"
+    texto += rondas + "\n\n"
+    texto += "- Prisões necessárias: " + prisoes + "\n"
+    texto += "- Motivo da prisão: " + motivo + "\n\n"
+    texto += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
+    texto += "╭・REGISTRO DE PROVAS\n\n"
+    texto += "- Evidências da patrulha: " + evidencias + "\n\n"
+    texto += "╰━━━━━━━━━━━━━━━━━━━━»"
+    await interaction.followup.send(texto)
 
 keep_alive()
 print("TENTANDO LIGAR...")
