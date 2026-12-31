@@ -104,24 +104,7 @@ def garantir_perfil(uid):
         salvar_dados(dados)
     return dados
 
-@bot.event
-async def on_ready():
-    print("ONLINE!")
-    try:
-        await bot.tree.sync()
-        print("Sync OK")
-    except Exception as e:
-        print(e)
-
-@bot.tree.command(
-    name="perfil",
-    description="Ver seu perfil"
-)
-async def perfil(
-    interaction: discord.Interaction
-):
-    await interaction.response.defer()
-    member = interaction.user
+def montar_embed_perfil(member):
     dados = carregar_dados()
     p = dados.get(str(member.id), {})
     medalhas = p.get("medalhas", 0)
@@ -221,74 +204,23 @@ async def perfil(
         inline=True
     )
     embed.set_footer(text="BIMTH")
-    await interaction.followup.send(embed=embed)
+    return embed
 
-@bot.tree.command(
-    name="patrulha",
-    description="Enviar relatorio de patrulha"
-)
-@discord.app_commands.describe(
-    inicio="Horario de inicio ex: 18:00",
-    fim="Horario de encerramento ex: 19:30",
-    tempo="Tempo total ex: 1h30min",
-    rondas="Rondas e atividades realizadas",
-    prisoes="Prisoes necessarias",
-    motivo="Motivo da prisao",
-    evidencias="Link das evidencias / prints"
-)
-async def patrulha(
-    interaction: discord.Interaction,
-    inicio: str,
-    fim: str,
-    tempo: str,
-    rondas: str,
-    prisoes: str = "N/A",
-    motivo: str = "N/A",
-    evidencias: str = "Sem evidencias"
-):
-    await interaction.response.defer()
-    member = interaction.user
-    cargo_obj = pegar_cargo_principal(member)
-    if cargo_obj is None:
-        cargo_txt = "Sem cargo"
-    else:
-        cargo_txt = cargo_obj.name
-    data_hoje = datetime.now().strftime("%d/%m/%Y")
-    dados = garantir_perfil(member.id)
-    dados[str(member.id)]["patrulhamentos"] = dados[str(member.id)].get("patrulhamentos", 0) + 1
-    salvar_dados(dados)
-    total = dados[str(member.id)]["patrulhamentos"]
-    numero = str(total).zfill(2)
-    texto = ""
-    texto += "<:emoji_1:1584678211713765609> "
-    texto += "**RELATORIO DE PATRULHA Nº " + numero + "** "
-    texto += "<:emoji_1:1584678211713765609>\n\n"
-    texto += "╭・IDENTIFICAÇÃO\n\n"
-    texto += "- Responsável: " + member.mention + "\n"
-    texto += "- Cargo: " + cargo_txt + "\n\n"
-    texto += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
-    texto += "╭・INFORMAÇÕES DA PATRULHA\n\n"
-    texto += "- Data: " + data_hoje + "\n"
-    texto += "- Horário de início: " + inicio + "\n"
-    texto += "- Horário de encerramento: " + fim + "\n"
-    texto += "- Tempo total: " + tempo + "\n\n"
-    texto += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
-    texto += "╭・EXECUÇÃO\n\n"
-    texto += " Rondas e atividades realizadas:\n"
-    texto += rondas + "\n\n"
-    texto += "- Prisões necessárias: " + prisoes + "\n"
-    texto += "- Motivo da prisão: " + motivo + "\n\n"
-    texto += "╰━━━━━━━━━━━━━━━━━━━━»\n\n"
-    texto += "╭・REGISTRO DE PROVAS\n\n"
-    texto += "- Evidências da patrulha: " + evidencias + "\n\n"
-    texto += "╰━━━━━━━━━━━━━━━━━━━━»"
-    await interaction.followup.send(texto)
+class ViewPerfil(discord.ui.View):
+    def __init__(self, member):
+        super().__init__(timeout=None)
+        self.member = member
 
-keep_alive()
-print("TENTANDO LIGAR...")
-try:
-    bot.run(os.environ.get("TOKEN"))
-except Exception as e:
-    print("ERRO FATAL:")
-    print(e)
-    traceback.print_exc()
+    @discord.ui.button(
+        label="Atualizar",
+        style=discord.ButtonStyle.success
+    )
+    async def att(
+        self,
+        i2: discord.Interaction,
+        b: discord.ui.Button
+    ):
+        if i2.user.id != self.member.id:
+            await i2.response.send_message(
+                "Nao e seu!",
+                ephemeral=True
