@@ -23,26 +23,9 @@ def keep_alive():
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
+bot = commands.Bot(command_prefix="!", intents=intents)
 
-bot = commands.Bot(
-    command_prefix="!",
-    intents=intents
-)
-
-ordem = [
-    "CR",
-    "SUBCR",
-    "DN",
-    "CMT",
-    "SCMT",
-    "SUP-G",
-    "SUP",
-    "GEN",
-    "OF",
-    "GR",
-    "PR",
-    "AP"
-]
+ordem = ["CR", "SUBCR", "DN", "CMT", "SCMT", "SUP-G", "SUP", "GEN", "OF", "GR", "PR", "AP"]
 
 def carregar_dados():
     if not os.path.exists("perfis.json"):
@@ -91,16 +74,7 @@ def pegar_cargo_principal(member):
 def garantir_perfil(uid):
     dados = carregar_dados()
     if str(uid) not in dados:
-        dados[str(uid)] = {
-            "medalhas": 0,
-            "advertencias": 0,
-            "patrulhamentos": 0,
-            "treino_pvp_feito": 0,
-            "treino_parkour_feito": 0,
-            "treino_pvp_instrutor": 0,
-            "treino_parkour_instrutor": 0,
-            "subdivisoes": []
-        }
+        dados[str(uid)] = {"medalhas": 0, "advertencias": 0, "patrulhamentos": 0, "treino_pvp_feito": 0, "treino_parkour_feito": 0, "treino_pvp_instrutor": 0, "treino_parkour_instrutor": 0, "subdivisoes": []}
         salvar_dados(dados)
     return dados
 
@@ -116,9 +90,7 @@ def montar_embed_perfil(member):
     park_i = p.get("treino_parkour_instrutor", 0)
     subs = p.get("subdivisoes", [])
     if member.joined_at:
-        entrou = member.joined_at.strftime(
-            "%d/%m/%Y %H:%M:%S"
-        )
+        entrou = member.joined_at.strftime("%d/%m/%Y %H:%M:%S")
     else:
         entrou = "Nao encontrado"
     cargos = pegar_cargos(member)
@@ -140,87 +112,9 @@ def montar_embed_perfil(member):
         texto_sub = "Nenhuma"
     else:
         texto_sub = ", ".join(subs)
-    embed = discord.Embed(
-        title="Perfil de " + member.display_name
-    )
+    embed = discord.Embed(title="Perfil de " + member.display_name)
     embed.description = str(member.mention)
     embed.color = discord.Color.red()
-    embed.set_thumbnail(
-        url=member.display_avatar.url
-    )
-    embed.add_field(
-        name="Entrou em",
-        value=entrou,
-        inline=False
-    )
-    embed.add_field(
-        name="Cargo",
-        value=cargo_p,
-        inline=True
-    )
-    embed.add_field(
-        name="Subcargos",
-        value=subc,
-        inline=True
-    )
-    embed.add_field(
-        name="Subdivisoes",
-        value=str(len(subs)) + " - " + texto_sub,
-        inline=False
-    )
-    embed.add_field(
-        name="Medalhas",
-        value=str(medalhas),
-        inline=True
-    )
-    embed.add_field(
-        name="Advertencias",
-        value=str(adv),
-        inline=True
-    )
-    embed.add_field(
-        name="Patrulhamentos",
-        value=str(patr),
-        inline=True
-    )
-    embed.add_field(
-        name="PvP Feito",
-        value=str(pvp),
-        inline=True
-    )
-    embed.add_field(
-        name="Parkour Feito",
-        value=str(park),
-        inline=True
-    )
-    embed.add_field(
-        name="PvP Instrutor",
-        value=str(pvp_i),
-        inline=True
-    )
-    embed.add_field(
-        name="Parkour Instrutor",
-        value=str(park_i),
-        inline=True
-    )
-    embed.set_footer(text="BIMTH")
-    return embed
-
-class ViewPerfil(discord.ui.View):
-    def __init__(self, member):
-        super().__init__(timeout=None)
-        self.member = member
-
-    @discord.ui.button(
-        label="Atualizar",
-        style=discord.ButtonStyle.success
-    )
-    async def att(
-        self,
-        i2: discord.Interaction,
-        b: discord.ui.Button
-    ):
-        if i2.user.id != self.member.id:
-            await i2.response.send_message(
-                "Nao e seu!",
-                ephemeral=True
+    embed.set_thumbnail(url=member.display_avatar.url)
+    embed.add_field(name="Entrou em", value=entrou, inline=False)
+    embed.add_field(name="Cargo", value=cargo
