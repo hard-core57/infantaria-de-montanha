@@ -6,7 +6,6 @@ import traceback
 from flask import Flask
 from threading import Thread
 
-# --- MANTER ONLINE ---
 app = Flask('')
 @app.route('/')
 def home():
@@ -20,14 +19,12 @@ def keep_alive():
     t = Thread(target=run)
     t.start()
 
-# --- CONFIG BOT ---
 intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-# --- BANCO ---
 ARQUIVO_DADOS = "perfis.json"
 
 def carregar_dados():
@@ -36,7 +33,6 @@ def carregar_dados():
     with open(ARQUIVO_DADOS, "r") as f:
         return json.load(f)
 
-# --- QUANDO LIGAR ---
 @bot.event
 async def on_ready():
     print(f"ONLINE! Logado como {bot.user}")
@@ -46,5 +42,22 @@ async def on_ready():
     except Exception as e:
         print(f"Erro sync: {e}")
 
-# --- /PERFIL NORMAL ---
-@bot.tree.command(name
+@bot.tree.command(name="perfil", description="Ver seu perfil no BIMTH")
+async def perfil(interaction: discord.Interaction):
+    await interaction.response.defer()
+    member = interaction.user
+    dados = carregar_dados()
+    p = dados.get(str(member.id), {
+        "medalhas": 0,
+        "advertencias": 0,
+        "patrulhamentos": 0,
+        "treino_pvp_feito": 0,
+        "treino_parkour_feito": 0,
+        "treino_pvp_instrutor": 0,
+        "treino_parkour_instrutor": 0,
+        "subdivisoes": []
+    })
+    entrou = member.joined_at.strftime("%d/%m/%Y às %H:%M:%S") if member.joined_at else "Não encontrado"
+    cargos = [c.mention for c in member.roles if c.name != "@everyone"]
+    cargo_principal = cargos[-1] if cargos else "Sem cargo"
+    subcargos = ", ".join(cargos[:-1]) if len(cargos) > 
