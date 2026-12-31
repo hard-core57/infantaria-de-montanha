@@ -23,7 +23,10 @@ intents = discord.Intents.default()
 intents.members = True
 intents.message_content = True
 
-bot = commands.Bot(command_prefix="!", intents=intents)
+bot = commands.Bot(
+    command_prefix="!",
+    intents=intents
+)
 
 def carregar_dados():
     if not os.path.exists("perfis.json"):
@@ -33,15 +36,20 @@ def carregar_dados():
 
 @bot.event
 async def on_ready():
-    print(f"ONLINE! {bot.user}")
+    print("ONLINE!")
     try:
         s = await bot.tree.sync()
-        print(f"Sync {len(s)}")
+        print("Sync OK")
     except Exception as e:
         print(e)
 
-@bot.tree.command(name="perfil", description="Ver seu perfil")
-async def perfil(interaction: discord.Interaction):
+@bot.tree.command(
+    name="perfil",
+    description="Ver seu perfil"
+)
+async def perfil(
+    interaction: discord.Interaction
+):
     await interaction.response.defer()
     member = interaction.user
     dados = carregar_dados()
@@ -56,7 +64,9 @@ async def perfil(interaction: discord.Interaction):
     subs = p.get("subdivisoes", [])
 
     if member.joined_at:
-        entrou = member.joined_at.strftime("%d/%m/%Y %H:%M:%S")
+        entrou = member.joined_at.strftime(
+            "%d/%m/%Y %H:%M:%S"
+        )
     else:
         entrou = "Nao encontrado"
 
@@ -80,8 +90,107 @@ async def perfil(interaction: discord.Interaction):
     else:
         texto_sub = ", ".join(subs)
 
-    embed = discord.Embed(title="Perfil de " + member.display_name)
+    embed = discord.Embed(
+        title="Perfil de " + member.display_name
+    )
     embed.description = str(member.mention)
     embed.color = discord.Color.red()
-    embed.set_thumbnail(url=member.display_avatar.url)
-    embed.add_field(name="Entrou em
+    embed.set_thumbnail(
+        url=member.display_avatar.url
+    )
+    embed.add_field(
+        name="Entrou em",
+        value=entrou,
+        inline=False
+    )
+    embed.add_field(
+        name="Cargo",
+        value=cargo_p,
+        inline=True
+    )
+    embed.add_field(
+        name="Subcargos",
+        value=subc,
+        inline=True
+    )
+    embed.add_field(
+        name="Subdivisoes",
+        value=str(len(subs)) + " - " + texto_sub,
+        inline=False
+    )
+    embed.add_field(
+        name="Medalhas",
+        value=str(medalhas),
+        inline=True
+    )
+    embed.add_field(
+        name="Advertencias",
+        value=str(adv),
+        inline=True
+    )
+    embed.add_field(
+        name="Patrulhamentos",
+        value=str(patr),
+        inline=True
+    )
+    embed.add_field(
+        name="PvP Feito",
+        value=str(pvp),
+        inline=True
+    )
+    embed.add_field(
+        name="Parkour Feito",
+        value=str(park),
+        inline=True
+    )
+    embed.add_field(
+        name="PvP Instrutor",
+        value=str(pvp_i),
+        inline=True
+    )
+    embed.add_field(
+        name="Parkour Instrutor",
+        value=str(park_i),
+        inline=True
+    )
+    embed.set_footer(
+        text="BIMTH"
+    )
+
+    class V(discord.ui.View):
+        def __init__(self):
+            super().__init__(timeout=None)
+        @discord.ui.button(
+            label="Atualizar",
+            style=discord.ButtonStyle.success
+        )
+        async def att(
+            self,
+            i2: discord.Interaction,
+            b: discord.ui.Button
+        ):
+            if i2.user.id != member.id:
+                await i2.response.send_message(
+                    "Nao e seu!",
+                    ephemeral=True
+                )
+                return
+            await i2.response.defer()
+            await i2.edit_original_response(
+                embed=embed,
+                view=self
+            )
+
+    await interaction.followup.send(
+        embed=embed,
+        view=V()
+    )
+
+keep_alive()
+print("TENTANDO LIGAR...")
+try:
+    bot.run(os.environ.get("TOKEN"))
+except Exception as e:
+    print("ERRO FATAL:")
+    print(e)
+    traceback.print_exc()
